@@ -56,6 +56,10 @@ except ImportError as e:
     CheckpointEngineRegistry.record_import_error("hccl_checkpoint_engine", e)
     HCCLCheckpointEngine = None
 
+from .ray_host_checkpoint_engine import RayHostCheckpointEngine  # noqa: E402
+
+__all__ += ["RayHostCheckpointEngine"]
+
 try:
     from .nixl_checkpoint_engine import NIXLCheckpointEngine
 

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import inspect
+import json
 import logging
 import os
 import socket
@@ -105,6 +106,24 @@ def get_master_addr_port(master_port_range: Optional[list[int]] = None) -> tuple
     return addr, str(port)
 
 
+def _pool_node_resource(name_prefix: str) -> Optional[str]:
+    """Return the custom Ray resource that pins a resource pool to its nodes.
+
+    ``VERL_POOL_NODE_RESOURCES`` maps a pool-name prefix to a custom resource,
+    for example ``{"global_pool": "trainer_node", "rollout_pool_": "rollout_node"}``.
+    Each node advertises the resource of the pools it may host. This places the
+    trainer and the rollout on different node types (different accelerators or
+    images) in one Ray cluster. Unset, pools are placed as before.
+    """
+    mapping = os.environ.get("VERL_POOL_NODE_RESOURCES")
+    if not mapping or not name_prefix:
+        return None
+    for prefix, resource in json.loads(mapping).items():
+        if name_prefix.startswith(prefix):
+            return resource
+    return None
+
+
 class RayResourcePool(ResourcePool):
     def __init__(
         self,
@@ -125,7 +144,7 @@ class RayResourcePool(ResourcePool):
         self.name_prefix = get_random_string(length=6) if name_prefix is None else name_prefix
         self.pgs = None
         self.detached = detached
-        self.accelerator_type = accelerator_type
+        self.accelerator_type = accelerator_type or _pool_node_resource(self.name_prefix)
 
     def request_placement_groups(self, strategy="STRICT_PACK", name=None, device_name="cuda"):
         """Create the placement groups of this pool without waiting for them.
